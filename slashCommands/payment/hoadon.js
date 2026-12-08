@@ -26,10 +26,15 @@ module.exports = {
         // Generate random order code (8 characters: letters and numbers)
         const orderCode = generateOrderCode();
         
-        // Format transfer description: IRIS + 8 chars
-        const description = `IRIS${orderCode}`;
-        const descriptionEncoded = encodeURIComponent(description);
-        
+        // Nội dung chuyển khoản = mã thanh toán SePay: <tiền tố> + 8 ký tự chữ/số
+        // (cấu hình tương ứng tại my.sepay.vn > Cấu hình chung > Cấu trúc mã thanh toán)
+        const { BANK, ACCOUNT, ACCOUNT_HOLDER, PAYMENT_PREFIX } = config.SEPAY;
+        const description = `${PAYMENT_PREFIX}${orderCode}`;
+
+        if (!ACCOUNT) {
+            return interaction.editReply({ content: '❌ Chưa cấu hình SEPAY_ACCOUNT trong .env.' });
+        }
+
         let amount;
         try {
             amount = parseAmount(amountStr);
@@ -41,8 +46,15 @@ module.exports = {
         }
 
         try {
-            // Generate QR URL using img.vietqr.io
-            const qrUrl = `https://qr.sepay.vn/img?acc=96247IRISMARKET&bank=BIDV&amount=${amount}&des=${descriptionEncoded}&template=qronly`;
+            // QR theo docs SePay: https://developer.sepay.vn/vi/tien-ich-khac/tao-qr-code
+            const qrParams = new URLSearchParams({
+                acc: ACCOUNT,
+                bank: BANK,
+                amount: String(amount),
+                des: description,
+                template: 'qronly'
+            });
+            const qrUrl = `https://vietqr.app/img?${qrParams}`;
             
             // Load QR code from URL
             const qrImage = await loadImage(qrUrl);
@@ -69,7 +81,7 @@ module.exports = {
             const attachment = new AttachmentBuilder(canvas.toBuffer(), { name: 'payment.png' });
             const embed = new EmbedBuilder()
                 .setColor('#1a73e8')
-                .setTitle('💰 Mã QR Thanh Toán BIDV')
+                .setTitle(`💰 Mã QR Thanh Toán ${BANK}`)
                 .setDescription([
                     '```md',
                     '# Hướng dẫn thanh toán',
@@ -83,11 +95,11 @@ module.exports = {
                     name: '📋 Thông tin đơn hàng',
                     value: [
                         '```md',
-                        `🏦 Ngân Hàng: BIDV`,
-                        `💳 Số Tài Khoản: 96247IRISMARKET`,
+                        `🏦 Ngân Hàng: ${BANK}`,
+                        `💳 Số Tài Khoản: ${ACCOUNT}`,
                         `💵 Số Tiền: ${amount.toLocaleString()}đ`,
                         `📝 Nội Dung: ${description}`,
-                        `👤 Người Nhận: NGUYEN HUY HOANG`,
+                        ...(ACCOUNT_HOLDER ? [`👤 Người Nhận: ${ACCOUNT_HOLDER}`] : []),
                         `🔢 Mã Đơn: ${description}`,
                         '```'
                     ].join('\n'),

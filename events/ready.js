@@ -16,9 +16,8 @@ module.exports = {
         console.log('📦 Database đã sẵn sàng');
         
         // Khởi tạo hệ thống AutoBank
-        console.log('🏦 Đang khởi động hệ thống AutoBank...');
-        await autobank.initGoogleSheets();
-        autobank.startTransactionCheck(client);
+        console.log('🏦 Đang khởi động hệ thống AutoBank (SePay)...');
+        autobank.start(client);
         
         // Khởi động hệ thống auto-check bảo hành
         console.log('🛡️ Đang khởi động hệ thống auto-check bảo hành...');

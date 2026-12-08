@@ -48,8 +48,28 @@ const config = {
 
     STAFF_ROLES: list(env.STAFF_ROLES),
 
-    // Đường dẫn file key Google service account (tương đối so với thư mục project)
-    GOOGLE_KEY_FILE: path.resolve(__dirname, env.GOOGLE_KEY_FILE || 'authentication/google-key.json')
+    // Thanh toán qua SePay (https://developer.sepay.vn)
+    SEPAY: {
+        // api | webhook | both
+        MODE: (env.SEPAY_MODE || 'api').toLowerCase() === 'both'
+            ? ['api', 'webhook']
+            : [(env.SEPAY_MODE || 'api').toLowerCase()],
+        API_TOKEN: env.SEPAY_API_TOKEN,
+        POLL_INTERVAL_SECONDS: Math.max(2, num(env.SEPAY_POLL_INTERVAL_SECONDS, 5)),
+
+        WEBHOOK_PORT: num(env.SEPAY_WEBHOOK_PORT, 3000),
+        WEBHOOK_PATH: env.SEPAY_WEBHOOK_PATH || '/sepay/webhook',
+        WEBHOOK_SECRET: env.SEPAY_WEBHOOK_SECRET,      // HMAC-SHA256 (khuyên dùng)
+        WEBHOOK_API_KEY: env.SEPAY_WEBHOOK_API_KEY,    // hoặc "Authorization: Apikey ..."
+
+        // Thông tin tài khoản nhận tiền dùng để tạo QR (https://vietqr.app/img)
+        BANK: env.SEPAY_BANK || 'BIDV',
+        ACCOUNT: env.SEPAY_ACCOUNT,
+        ACCOUNT_HOLDER: env.SEPAY_ACCOUNT_HOLDER,
+        PAYMENT_PREFIX: (env.SEPAY_PAYMENT_PREFIX || 'IRIS').toUpperCase(),
+
+        DEBUG: env.SEPAY_DEBUG === 'true'
+    }
 };
 
 if (!config.TOKEN) {
