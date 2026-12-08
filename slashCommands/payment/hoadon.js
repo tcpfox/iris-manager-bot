@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const { createCanvas, loadImage } = require('canvas');
 const path = require('path');
-const config = require('../../config.json');
+const config = require('../../config');
 const autobank = require('../../utils/autobank');
 
 module.exports = {

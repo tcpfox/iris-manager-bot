@@ -1,4 +1,4 @@
-const config = require('../config.json');
+const config = require('../config');
 
 function isOwner(userId) {
     return userId === config.OWNER_ID;

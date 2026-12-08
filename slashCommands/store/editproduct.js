@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
-const config = require('../../config.json');
+const config = require('../../config');
 const { loadProductChoices } = require('../../utils/commandHelpers');
 
 const DB_PATH = {

@@ -1,7 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
-const config = require('../../config.json');
+const config = require('../../config');
 
 const DB_PATH = {
     products: path.join(__dirname, '../../database/products.json')

@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
-const config = require('../../config.json');
+const config = require('../../config');
 
 const DB_PATH = path.join(__dirname, '../../database/orders.json');
 
@@ -25,14 +25,14 @@ module.exports = {
         // Kiểm tra config
         if (!config.BACKUP_FEEDBACK_CHANNEL) {
             return interaction.reply({
-                content: '❌ Không tìm thấy BACKUP_FEEDBACK_CHANNEL trong config.json!',
+                content: '❌ Không tìm thấy BACKUP_FEEDBACK_CHANNEL trong .env!',
                 ephemeral: true
             });
         }
 
         if (!config.BACKUP_TAG_USERNAME) {
             return interaction.reply({
-                content: '❌ Không tìm thấy BACKUP_TAG_USERNAME trong config.json!',
+                content: '❌ Không tìm thấy BACKUP_TAG_USERNAME trong .env!',
                 ephemeral: true
             });
         }

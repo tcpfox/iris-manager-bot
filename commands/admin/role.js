@@ -1,6 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
 const { hasStaffRole } = require('../../utils/helpers');
-const config = require('../../config.json');
+const config = require('../../config');
 
 module.exports = {
     name: 'role',

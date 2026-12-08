@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { isOwner } = require('../../utils/helpers');
-const config = require('../../config.json');
+const config = require('../../config');
 
 module.exports = {
     data: new SlashCommandBuilder()

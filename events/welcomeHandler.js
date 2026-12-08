@@ -9,7 +9,7 @@ module.exports = {
 
         // Kiểm tra xem có cấu hình kênh welcome không
         if (!config.WELCOME_CHANNEL) {
-            console.log('⚠️ Không có cấu hình WELCOME_CHANNEL trong config.json');
+            console.log('⚠️ Không có cấu hình WELCOME_CHANNEL trong .env');
             return;
         }
 

@@ -3,7 +3,7 @@ const path = require('path');
 const { EmbedBuilder } = require('discord.js');
 
 const DB_PATH = path.join(__dirname, '../database/orders.json');
-const config = require('../config.json');
+const config = require('../config');
 
 /**
  * Đọc dữ liệu orders từ file

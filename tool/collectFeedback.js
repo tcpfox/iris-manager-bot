@@ -1,7 +1,7 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
-const config = require('./config.json');
+const config = require('../config');
 
 // Import catbox upload function từ parent folder
 const { uploadAttachmentToCatbox, uploadUrlToCatbox } = require('../utils/catbox');
@@ -298,7 +298,7 @@ async function main() {
         // Lấy channel ID từ config hoặc có thể truyền vào
         const channelId = config.FEEDBACK_CHANNEL;
         if (!channelId) {
-            throw new Error('Không tìm thấy FEEDBACK_CHANNEL trong config.json');
+            throw new Error('Không tìm thấy FEEDBACK_CHANNEL trong .env');
         }
 
         console.log(`📌 Channel ID: ${channelId}\n`);

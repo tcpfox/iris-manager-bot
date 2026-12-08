@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
-const config = require('../../config.json');
+const config = require('../../config');
 
 const DB_PATH = {
     categories: path.join(__dirname, '../../database/categories.json'),

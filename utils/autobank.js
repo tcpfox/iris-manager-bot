@@ -1,7 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const { google } = require('googleapis');
 const path = require('path');
-const config = require('../config.json');
+const config = require('../config');
 
 let pendingPayments = new Map();
 let isInitialized = false;
@@ -12,7 +12,7 @@ const AUTOBANK_DEBUG = false;
 async function initGoogleSheets() {
     try {
         console.log('🔄 Đang khởi tạo Google Sheets API...');
-        const keyFilePath = path.join(__dirname, '../authentication/secure-bongo-424420-b0-3cc0b2e745d4.json');
+        const keyFilePath = config.GOOGLE_KEY_FILE;
         console.log('📁 Đường dẫn file key:', keyFilePath);
 
         const auth = new google.auth.GoogleAuth({
