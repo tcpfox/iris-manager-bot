@@ -1,13 +1,9 @@
 const { Client, GatewayIntentBits } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../config');
+const ordersRepo = require('../database/repositories/ordersRepo');
 
 // Import catbox upload function từ parent folder
 const { uploadAttachmentToCatbox, uploadUrlToCatbox } = require('../utils/catbox');
-
-// Đường dẫn file orders.json trong folder tool
-const ORDERS_PATH = path.join(__dirname, 'orders.json');
 
 // Khởi tạo Discord client
 const client = new Client({
@@ -268,18 +264,16 @@ async function collectFeedbackMessages(channelId) {
 }
 
 /**
- * Lưu orders vào file JSON
+ * Lưu orders vào database (idempotent: ON CONFLICT upsert theo orderId)
  */
 async function saveOrders(orders) {
     try {
-        const data = {
-            orders: orders
-        };
-        
-        await fs.writeFile(ORDERS_PATH, JSON.stringify(data, null, 4), 'utf8');
-        console.log(`\n✅ Đã lưu ${orders.length} orders vào ${ORDERS_PATH}`);
+        for (const order of orders) {
+            await ordersRepo.create(order);
+        }
+        console.log(`\n✅ Đã lưu ${orders.length} orders vào database`);
     } catch (error) {
-        console.error('❌ Lỗi khi lưu file:', error);
+        console.error('❌ Lỗi khi lưu vào database:', error);
         throw error;
     }
 }

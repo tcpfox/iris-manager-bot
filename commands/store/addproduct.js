@@ -1,12 +1,6 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    categories: path.join(__dirname, '../../database/categories.json'),
-    products: path.join(__dirname, '../../database/products.json')
-};
+const categoriesRepo = require('../../database/repositories/categoriesRepo');
 
 module.exports = {
     name: 'addproduct',
@@ -25,17 +19,16 @@ module.exports = {
             const loadingMessage = await message.reply({ embeds: [loadingEmbed] });
 
             // Read categories data
-            const categoriesData = await fs.readFile(DB_PATH.categories, 'utf8');
-            const categories = JSON.parse(categoriesData);
+            const categories = await categoriesRepo.getAll();
 
-            if (categories.items.length === 0) {
+            if (categories.length === 0) {
                 return await loadingMessage.edit({
                     content: '❌ Không có danh mục nào để chọn!'
                 });
             }
 
             // Create buttons for categories (max 5 per row)
-            const categoryButtons = categories.items.map(category => 
+            const categoryButtons = categories.map(category =>
                 new ButtonBuilder()
                     .setCustomId(`category_${category.name}`)
                     .setLabel(category.name)

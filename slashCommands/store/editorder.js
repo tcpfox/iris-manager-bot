@@ -1,11 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-const warrantyUtils = require('../../utils/warrantyUtils');
 const { hasStaffRole } = require('../../utils/helpers');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -36,22 +32,8 @@ module.exports = {
             const orderId = interaction.options.getString('orderid');
             const hasWarranty = interaction.options.getBoolean('warranty');
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return await interaction.editReply({
-                    content: '❌ Không tìm thấy database đơn hàng!',
-                    ephemeral: true
-                });
-            }
-
             // Find order
-            const order = ordersData.orders.find(o => 
-                o.orderId === orderId || o.orderId === `ORD${orderId}`
-            );
+            const order = await ordersRepo.findByIdFlexible(orderId);
 
             if (!order) {
                 return await interaction.editReply({
@@ -64,25 +46,23 @@ module.exports = {
             const oldHasWarranty = order.hasWarranty !== false;
 
             // Update warranty status
-            order.hasWarranty = hasWarranty;
-            
+            let warrantyEligible;
+
             // Update warrantyEligible based on hasWarranty
             if (!hasWarranty) {
-                order.warrantyEligible = false;
+                warrantyEligible = false;
             } else {
-                // Nếu có bảo hành, cần kiểm tra lại điều kiện bảo hành
-                const warrantyStatus = await warrantyUtils.getOrderWarrantyStatus(order.orderId);
                 // Nếu đã feedback và trong deadline và chưa rời server thì có bảo hành
                 if (order.hasFeedback && !order.leftServer) {
                     const purchaseDate = new Date(order.purchaseDate);
                     const feedbackDate = new Date(order.feedbackDate);
                     const hoursDiff = (feedbackDate - purchaseDate) / (1000 * 60 * 60);
                     const deadlineHours = config.WARRANTY?.FEEDBACK_DEADLINE_HOURS || 24;
-                    
+
                     if (hoursDiff <= deadlineHours) {
-                        order.warrantyEligible = true;
+                        warrantyEligible = true;
                     } else {
-                        order.warrantyEligible = false;
+                        warrantyEligible = false;
                     }
                 } else if (!order.hasFeedback && !order.leftServer) {
                     // Chưa feedback, kiểm tra deadline
@@ -90,19 +70,21 @@ module.exports = {
                     const now = new Date();
                     const hoursDiff = (now - purchaseDate) / (1000 * 60 * 60);
                     const deadlineHours = config.WARRANTY?.FEEDBACK_DEADLINE_HOURS || 24;
-                    
+
                     if (hoursDiff <= deadlineHours) {
-                        order.warrantyEligible = true; // Còn thời gian feedback
+                        warrantyEligible = true; // Còn thời gian feedback
                     } else {
-                        order.warrantyEligible = false; // Quá deadline
+                        warrantyEligible = false; // Quá deadline
                     }
                 } else {
-                    order.warrantyEligible = false;
+                    warrantyEligible = false;
                 }
             }
 
             // Save to database
-            await fs.writeFile(DB_PATH, JSON.stringify(ordersData, null, 4));
+            order.hasWarranty = hasWarranty;
+            order.warrantyEligible = warrantyEligible;
+            await ordersRepo.update(order.orderId, { hasWarranty, warrantyEligible });
 
             // Try to get user info
             let userMention = null;

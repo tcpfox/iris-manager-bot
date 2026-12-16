@@ -1,5 +1,6 @@
 node_modules/
 .env
+certs/
 config.json
 tool/config.json
 authentication/

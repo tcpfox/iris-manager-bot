@@ -1,44 +1,7 @@
-const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-const config = require('../../config');
+const { SlashCommandBuilder, ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const productsRepo = require('../../database/repositories/productsRepo');
+const { productAutocomplete } = require('../../utils/commandHelpers');
 
-const DB_PATH = {
-    products: path.join(__dirname, '../../database/products.json'),
-    categories: path.join(__dirname, '../../database/categories.json')
-};
-
-// Tạo choices cơ bản từ categories.json
-let categoryChoices = [];
-try {
-    const categoriesData = require('../../database/categories.json');
-    if (categoriesData.items && categoriesData.items.length > 0) {
-        categoryChoices = categoriesData.items.map(cat => ({
-            name: cat.name,
-            value: cat.id
-        }));
-    }
-} catch (error) {
-    console.error('Error loading category choices:', error);
-    categoryChoices = [];
-}
-
-// Tạo choices cơ bản từ products.json
-let productChoices = [];
-try {
-    const productsData = require('../../database/products.json');
-    if (productsData.items && productsData.items.length > 0) {
-        productChoices = productsData.items.map(prod => ({
-            name: prod.name,
-            value: prod.name
-        }));
-    }
-} catch (error) {
-    console.error('Error loading product choices:', error);
-    productChoices = [];
-}
-
-// Tạo command builder với choices có sẵn
 const commandBuilder = new SlashCommandBuilder()
     .setName('editrequest')
     .setDescription('Chỉnh sửa yêu cầu mua hàng cho sản phẩm')
@@ -46,7 +9,7 @@ const commandBuilder = new SlashCommandBuilder()
         option.setName('product')
             .setDescription('Chọn sản phẩm cần chỉnh sửa')
             .setRequired(true)
-            .addChoices(...productChoices))
+            .setAutocomplete(true))
     .addStringOption(option =>
         option.setName('type')
             .setDescription('Loại nội dung cần chỉnh sửa')
@@ -59,20 +22,16 @@ const commandBuilder = new SlashCommandBuilder()
 module.exports = {
     data: commandBuilder,
 
+    async autocomplete(interaction) {
+        await productAutocomplete(interaction);
+    },
 
     async execute(interaction) {
         try {
             const productName = interaction.options.getString('product');
             const type = interaction.options.getString('type');
 
-            // Đọc dữ liệu products
-            const productsData = await fs.readFile(DB_PATH.products, 'utf8');
-            const products = JSON.parse(productsData);
-
-            // Tìm sản phẩm
-            const product = products.items.find(prod => 
-                prod.name.toLowerCase() === productName.toLowerCase()
-            );
+            const product = await productsRepo.getByName(productName);
 
             if (!product) {
                 return await interaction.reply({

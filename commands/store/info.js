@@ -1,10 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
 const warrantyUtils = require('../../utils/warrantyUtils');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 // Helper function to format time ago in Vietnamese
 function formatTimeAgo(date) {
@@ -68,19 +65,13 @@ module.exports = {
                 // User might not be in the server
             }
 
-            // Read existing orders
-            let ordersData;
+            // Read existing orders (đã sắp xếp theo purchaseDate giảm dần ở tầng SQL)
+            let userOrders;
             try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
+                userOrders = await ordersRepo.getByUserId(targetUser.id);
             } catch (error) {
-                ordersData = { orders: [] };
+                userOrders = [];
             }
-
-            // Filter orders by user
-            const userOrders = ordersData.orders.filter(order => 
-                order.userId === targetUser.id
-            ).sort((a, b) => new Date(b.purchaseDate) - new Date(a.purchaseDate)); // Sort by date, newest first
 
             // Calculate statistics
             const totalSpent = userOrders.reduce((sum, order) => {

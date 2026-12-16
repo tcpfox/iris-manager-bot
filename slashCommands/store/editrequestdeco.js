@@ -1,98 +1,54 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-const config = require('../../config');
+const decorationsRepo = require('../../database/repositories/decorationsRepo');
 
-const DB_PATH = {
-    decorations: path.join(__dirname, '../../database/decorations.json')
-};
-
-// Tạo choices cơ bản từ decorations.json
-let decorationChoices = [];
-try {
-    const decorationsData = require('../../database/decorations.json');
-    if (decorationsData.items && decorationsData.items.length > 0) {
-        decorationChoices = decorationsData.items.map(deco => ({
-            name: deco.name,
-            value: deco.name
-        }));
-    }
-} catch (error) {
-    console.error('Error loading decoration choices:', error);
-    decorationChoices = [];
+function decorationLabel(deco) {
+    return `#${deco.id} — ${deco.sellPrice.toLocaleString('vi-VN')} VND${deco.hasNitro ? ' (Nitro)' : ''}`;
 }
 
-// Tạo command builder với choices có sẵn
-const commandBuilder = new SlashCommandBuilder()
-    .setName('editrequestdeco')
-    .setDescription('Chỉnh sửa yêu cầu mua hàng cho decoration')
-    .addStringOption(option =>
-        option.setName('decoration')
-            .setDescription('Chọn decoration cần chỉnh sửa')
-            .setRequired(true)
-            .addChoices(...decorationChoices))
-    .addStringOption(option =>
-        option.setName('type')
-            .setDescription('Loại nội dung cần chỉnh sửa')
-            .setRequired(true)
-            .addChoices(
-                { name: 'Yêu Cầu Khi Mua', value: 'request' },
-                { name: 'Term of Service', value: 'tos' }
-            ))
-    .addStringOption(option =>
-        option.setName('content')
-            .setDescription('Nội dung mới')
-            .setRequired(true)
-            .setMaxLength(1024));
-
 module.exports = {
-    data: commandBuilder,
+    data: new SlashCommandBuilder()
+        .setName('editrequestdeco')
+        .setDescription('Chỉnh sửa yêu cầu mua hàng cho decoration')
+        .addIntegerOption(option =>
+            option.setName('decoration')
+                .setDescription('ID của decoration')
+                .setRequired(true))
+        .addStringOption(option =>
+            option.setName('type')
+                .setDescription('Loại nội dung cần chỉnh sửa')
+                .setRequired(true)
+                .addChoices(
+                    { name: 'Yêu Cầu Khi Mua', value: 'request' },
+                    { name: 'Term of Service', value: 'tos' }
+                ))
+        .addStringOption(option =>
+            option.setName('content')
+                .setDescription('Nội dung mới')
+                .setRequired(true)
+                .setMaxLength(1024)),
 
     async execute(interaction) {
         try {
             await interaction.deferReply({ ephemeral: true });
 
-            const decorationName = interaction.options.getString('decoration');
-            const type = interaction.options.getString('type');
-            const content = interaction.options.getString('content');
+            const decorationId = interaction.options.getInteger('decoration');
 
-            // Đọc dữ liệu decorations
-            const decorationsData = await fs.readFile(DB_PATH.decorations, 'utf8');
-            const decorations = JSON.parse(decorationsData);
+            const decoration = await decorationsRepo.getById(decorationId);
 
-            // Tìm decoration
-            const decorationIndex = decorations.items.findIndex(deco => 
-                deco.name.toLowerCase() === decorationName.toLowerCase()
-            );
-
-            if (decorationIndex === -1) {
+            if (!decoration) {
                 return await interaction.editReply({
-                    content: `❌ Không tìm thấy decoration "${decorationName}"!`,
+                    content: `❌ Không tìm thấy decoration với ID: ${decorationId}!`,
                     ephemeral: true
                 });
             }
 
-            const decoration = decorations.items[decorationIndex];
-
-            // Cập nhật nội dung theo type
-            if (type === 'request') {
-                decoration.requestContent = content;
-            } else if (type === 'tos') {
-                decoration.tosContent = content;
-            }
-
-            // Cập nhật database
-            decorations.items[decorationIndex] = decoration;
-            await fs.writeFile(DB_PATH.decorations, JSON.stringify(decorations, null, 4));
-
             const embed = new EmbedBuilder()
-                .setTitle('✅ Chỉnh Sửa Yêu Cầu Decoration Thành Công')
+                .setTitle('ℹ️ Không hỗ trợ')
                 .setDescription([
-                    `**Decoration:** ${decoration.name}`,
-                    `**Loại:** ${type === 'request' ? 'Yêu Cầu Khi Mua' : 'Term of Service'}`,
-                    `**Nội dung:** ${content}`,
+                    `**Decoration:** ${decorationLabel(decoration)}`,
                     '',
-                    'Nội dung đã được cập nhật và sẽ hiển thị khi khách hàng nhấn vào button tương ứng.'
+                    'Decoration không hỗ trợ nội dung yêu cầu mua/điều khoản dịch vụ tùy chỉnh.',
+                    'Nội dung mặc định hiển thị khi khách hàng nhấn vào button tương ứng sẽ được sử dụng.'
                 ].join('\n'))
                 .setColor('#ffaa00')
                 .setTimestamp()

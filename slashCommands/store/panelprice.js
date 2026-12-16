@@ -1,13 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    categories: path.join(__dirname, '../../database/categories.json'),
-    products: path.join(__dirname, '../../database/products.json'),
-    decorations: path.join(__dirname, '../../database/decorations.json')
-};
+const categoriesRepo = require('../../database/repositories/categoriesRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -64,9 +57,8 @@ module.exports = {
             const messages = await priceChannel.messages.fetch({ limit: 100 });
             await priceChannel.bulkDelete(messages);
 
-            // Read databases
-            const categories = JSON.parse(await fs.readFile(DB_PATH.categories, 'utf8'));
-            const products = JSON.parse(await fs.readFile(DB_PATH.products, 'utf8'));
+            // Read database
+            const categories = await categoriesRepo.getAll();
 
             // Create header embed
             const headerEmbed = new EmbedBuilder()
@@ -104,7 +96,7 @@ module.exports = {
                 });
 
             // Create menu options
-            const menuOptions = categories.items.map(category => ({
+            const menuOptions = categories.map(category => ({
                 label: category.name,
                 value: `category_${category.name}`,
                 description: category.description?.substring(0, 100),

@@ -1,12 +1,12 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-const config = require('../../config');
+const categoriesRepo = require('../../database/repositories/categoriesRepo');
+const decorationsRepo = require('../../database/repositories/decorationsRepo');
 
-const DB_PATH = {
-    categories: path.join(__dirname, '../../database/categories.json'),
-    decorations: path.join(__dirname, '../../database/decorations.json')
-};
+async function loadItems(type) {
+    if (type === 'categories') return categoriesRepo.getAll();
+    if (type === 'decorations') return decorationsRepo.getAll();
+    return [];
+}
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -30,12 +30,12 @@ module.exports = {
                     { name: 'Delete', value: 'delete' },
                     { name: 'List', value: 'list' }
                 )),
-    
+
     async execute(interaction) {
         try {
             const type = interaction.options.getString('type');
             const action = interaction.options.getString('action');
-            
+
             await interaction.deferReply({ ephemeral: true });
 
             if (action === 'list') {
@@ -49,7 +49,7 @@ module.exports = {
             }
         } catch (error) {
             console.error('Error in manage command:', error);
-            
+
             const errorEmbed = new EmbedBuilder()
                 .setTitle('❌ Lỗi!')
                 .setDescription('Đã xảy ra lỗi khi thực hiện lệnh.')
@@ -66,23 +66,21 @@ module.exports = {
 
     async listItems(interaction, type) {
         try {
-            const data = JSON.parse(await fs.readFile(DB_PATH[type], 'utf8'));
-            
+            const items = await loadItems(type);
+
             const embed = new EmbedBuilder()
                 .setTitle(`📋 Danh sách ${type}`)
                 .setColor('#0099ff')
                 .setTimestamp();
 
-            if (data.items.length === 0) {
+            if (items.length === 0) {
                 embed.setDescription('Chưa có dữ liệu nào.');
             } else {
-                const itemsList = data.items.map((item, index) => {
-                    if (type === 'products') {
-                        return `${index + 1}. **${item.name}** - ${item.price.toLocaleString()}₫`;
-                    } else if (type === 'categories') {
+                const itemsList = items.map((item, index) => {
+                    if (type === 'categories') {
                         return `${index + 1}. **${item.name}** - ${item.description}`;
                     } else if (type === 'decorations') {
-                        return `${index + 1}. **${item.name}** - ${item.prices.withNitro.avatar.toLocaleString()}₫ (Nitro) / ${item.prices.withoutNitro.avatar.toLocaleString()}₫`;
+                        return `${index + 1}. **#${item.id}** - ${item.originalPrice.toLocaleString()}₫ → ${item.sellPrice.toLocaleString()}₫${item.hasNitro ? ' (Nitro)' : ''}`;
                     }
                 }).join('\n');
 
@@ -101,38 +99,7 @@ module.exports = {
             .setCustomId(`add_${type}`)
             .setTitle(`Thêm ${type.slice(0, -1)}`);
 
-        if (type === 'products') {
-            modal.addComponents(
-                new ActionRowBuilder().addComponents(
-                    new TextInputBuilder()
-                        .setCustomId('name')
-                        .setLabel('Tên sản phẩm')
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(true)
-                ),
-                new ActionRowBuilder().addComponents(
-                    new TextInputBuilder()
-                        .setCustomId('description')
-                        .setLabel('Mô tả')
-                        .setStyle(TextInputStyle.Paragraph)
-                        .setRequired(true)
-                ),
-                new ActionRowBuilder().addComponents(
-                    new TextInputBuilder()
-                        .setCustomId('price')
-                        .setLabel('Giá (VND)')
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(true)
-                ),
-                new ActionRowBuilder().addComponents(
-                    new TextInputBuilder()
-                        .setCustomId('categoryId')
-                        .setLabel('ID Danh mục')
-                        .setStyle(TextInputStyle.Short)
-                        .setRequired(true)
-                )
-            );
-        } else if (type === 'categories') {
+        if (type === 'categories') {
             modal.addComponents(
                 new ActionRowBuilder().addComponents(
                     new TextInputBuilder()
@@ -160,29 +127,22 @@ module.exports = {
             modal.addComponents(
                 new ActionRowBuilder().addComponents(
                     new TextInputBuilder()
-                        .setCustomId('name')
-                        .setLabel('Tên decoration')
+                        .setCustomId('original_price')
+                        .setLabel('Giá gốc (VND)')
                         .setStyle(TextInputStyle.Short)
                         .setRequired(true)
                 ),
                 new ActionRowBuilder().addComponents(
                     new TextInputBuilder()
-                        .setCustomId('description')
-                        .setLabel('Mô tả')
-                        .setStyle(TextInputStyle.Paragraph)
-                        .setRequired(true)
-                ),
-                new ActionRowBuilder().addComponents(
-                    new TextInputBuilder()
-                        .setCustomId('price_with_nitro')
-                        .setLabel('Giá có Nitro (VND)')
+                        .setCustomId('sell_price')
+                        .setLabel('Giá bán (VND)')
                         .setStyle(TextInputStyle.Short)
                         .setRequired(true)
                 ),
                 new ActionRowBuilder().addComponents(
                     new TextInputBuilder()
-                        .setCustomId('price_without_nitro')
-                        .setLabel('Giá không Nitro (VND)')
+                        .setCustomId('has_nitro')
+                        .setLabel('Có Nitro (true/false)')
                         .setStyle(TextInputStyle.Short)
                         .setRequired(true)
                 )
@@ -194,19 +154,25 @@ module.exports = {
 
     async showEditSelect(interaction, type) {
         try {
-            const data = JSON.parse(await fs.readFile(DB_PATH[type], 'utf8'));
-            
-            if (data.items.length === 0) {
+            const items = await loadItems(type);
+
+            if (items.length === 0) {
                 return await interaction.editReply({ content: 'Không có dữ liệu để chỉnh sửa!' });
             }
 
-            const options = data.items.map(item => ({
-                label: item.name,
-                value: item.id,
-                description: type === 'products' ? `${item.price.toLocaleString()}₫` : 
-                           type === 'decorations' ? `${item.prices.withNitro.avatar.toLocaleString()}₫` : 
-                           item.description?.substring(0, 100)
-            }));
+            const options = items.map(item => (
+                type === 'categories'
+                    ? {
+                        label: item.name,
+                        value: String(item.id),
+                        description: item.description?.substring(0, 100)
+                    }
+                    : {
+                        label: `#${item.id}`,
+                        value: String(item.id),
+                        description: `${item.sellPrice.toLocaleString()}₫${item.hasNitro ? ' (Nitro)' : ''}`
+                    }
+            ));
 
             const selectMenu = new StringSelectMenuBuilder()
                 .setCustomId(`edit_${type}`)
@@ -227,19 +193,25 @@ module.exports = {
 
     async showDeleteSelect(interaction, type) {
         try {
-            const data = JSON.parse(await fs.readFile(DB_PATH[type], 'utf8'));
-            
-            if (data.items.length === 0) {
+            const items = await loadItems(type);
+
+            if (items.length === 0) {
                 return await interaction.editReply({ content: 'Không có dữ liệu để xóa!' });
             }
 
-            const options = data.items.map(item => ({
-                label: item.name,
-                value: item.id,
-                description: type === 'products' ? `${item.price.toLocaleString()}₫` : 
-                           type === 'decorations' ? `${item.prices.withNitro.avatar.toLocaleString()}₫` : 
-                           item.description?.substring(0, 100)
-            }));
+            const options = items.map(item => (
+                type === 'categories'
+                    ? {
+                        label: item.name,
+                        value: String(item.id),
+                        description: item.description?.substring(0, 100)
+                    }
+                    : {
+                        label: `#${item.id}`,
+                        value: String(item.id),
+                        description: `${item.sellPrice.toLocaleString()}₫${item.hasNitro ? ' (Nitro)' : ''}`
+                    }
+            ));
 
             const selectMenu = new StringSelectMenuBuilder()
                 .setCustomId(`delete_${type}`)
@@ -258,4 +230,3 @@ module.exports = {
         }
     }
 };
-

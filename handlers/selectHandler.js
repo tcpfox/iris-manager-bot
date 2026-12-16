@@ -1,41 +1,29 @@
 const { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../config');
-
-const DB_PATH = {
-    categories: path.join(__dirname, '../database/categories.json'),
-    products: path.join(__dirname, '../database/products.json')
-};
+const categoriesRepo = require('../database/repositories/categoriesRepo');
+const productsRepo = require('../database/repositories/productsRepo');
 
 module.exports = {
     async execute(interaction) {
         const customId = interaction.customId;
         const selectedValues = interaction.values;
-        
+
         try {
             // Xử lý select menu cho panelprice
             if (customId === 'menu_select') {
                 const categoryName = selectedValues[0].replace('category_', '');
-                
-                // Đọc dữ liệu
-                const categories = JSON.parse(await fs.readFile(DB_PATH.categories, 'utf8'));
-                const products = JSON.parse(await fs.readFile(DB_PATH.products, 'utf8'));
-                
-                // Tìm category
-                const category = categories.items.find(cat => 
-                    cat.name.toLowerCase() === categoryName.toLowerCase()
-                );
+
+                const category = await categoriesRepo.getByName(categoryName);
                 if (!category) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy danh mục!',
                         ephemeral: true
                     });
                 }
-                
+
                 // Tìm products trong category
-                const categoryProducts = products.items.filter(product => product.categoryId === category.id);
-                
+                const categoryProducts = await productsRepo.getByCategoryId(category.id);
+
                 // Tạo embed
                 const embed = new EmbedBuilder()
                     .setColor('#c8f0ff')
@@ -43,11 +31,11 @@ module.exports = {
                     .setDescription(category.description)
                     .setThumbnail(config.THUMB)
                     .setTimestamp()
-                    .setFooter({ 
-                        text: 'Iris Market • Premium Products & Services', 
-                        iconURL: config.IMG 
+                    .setFooter({
+                        text: 'Iris Market • Premium Products & Services',
+                        iconURL: config.IMG
                     });
-                
+
                 // Thêm thông tin thêm
                 if (category.additionalInfo) {
                     embed.addFields({
@@ -62,13 +50,13 @@ module.exports = {
                         inline: false
                     });
                 }
-                
+
                 // Thêm danh sách sản phẩm
                 if (categoryProducts.length > 0) {
-                    const productList = categoryProducts.map(product => 
+                    const productList = categoryProducts.map(product =>
                         `**${product.name}:** Giá: ${product.price.toLocaleString()}₫`
                     ).join('\n');
-                    
+
                     embed.addFields({
                         name: '# Danh sách sản phẩm',
                         value: productList,
@@ -81,7 +69,7 @@ module.exports = {
                         inline: false
                     });
                 }
-                
+
                 // Tạo select menu cho sản phẩm
                 let components = [];
                 if (categoryProducts.length > 0) {
@@ -90,43 +78,37 @@ module.exports = {
                         value: product.name,
                         description: `${product.price.toLocaleString()}₫`
                     }));
-                    
+
                     const productSelect = new StringSelectMenuBuilder()
                         .setCustomId('product_select')
                         .setPlaceholder('Chọn sản phẩm để xem chi tiết...')
                         .addOptions(productOptions);
-                    
+
                     const row = new ActionRowBuilder()
                         .addComponents(productSelect);
-                    
+
                     components.push(row);
                 }
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     components: components,
                     ephemeral: true
                 });
             }
-            
+
             // Xử lý select menu cho sản phẩm
             if (customId === 'product_select') {
                 const productName = selectedValues[0];
-                
-                // Đọc dữ liệu
-                const products = JSON.parse(await fs.readFile(DB_PATH.products, 'utf8'));
-                
-                // Tìm sản phẩm
-                const product = products.items.find(prod => 
-                    prod.name.toLowerCase() === productName.toLowerCase()
-                );
+
+                const product = await productsRepo.getByName(productName);
                 if (!product) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy sản phẩm!',
                         ephemeral: true
                     });
                 }
-                
+
                 // Tạo embed chi tiết sản phẩm
                 const embed = new EmbedBuilder()
                     .setColor('#00ff00')
@@ -141,11 +123,11 @@ module.exports = {
                     ].join('\n'))
                     .setImage(product.imageUrl || config.GIFIMG)
                     .setTimestamp()
-                    .setFooter({ 
-                        text: 'Iris Market • Premium Products & Services', 
-                        iconURL: config.IMG 
+                    .setFooter({
+                        text: 'Iris Market • Premium Products & Services',
+                        iconURL: config.IMG
                     });
-                
+
                 // Tạo buttons
                 const row = new ActionRowBuilder()
                     .addComponents(
@@ -158,33 +140,26 @@ module.exports = {
                             .setLabel('📄 Term of Service')
                             .setStyle(ButtonStyle.Secondary)
                     );
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     components: [row],
                     ephemeral: true
                 });
             }
-            
+
             // Xử lý select menu cho addproduct
             if (customId === 'select_category_for_addproduct') {
                 const categoryName = selectedValues[0];
-                
-                // Đọc dữ liệu danh mục
-                const categoriesData = await fs.readFile(DB_PATH.categories, 'utf8');
-                const categories = JSON.parse(categoriesData);
-                
-                // Tìm category
-                const category = categories.items.find(cat => 
-                    cat.name.toLowerCase() === categoryName.toLowerCase()
-                );
+
+                const category = await categoriesRepo.getByName(categoryName);
                 if (!category) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy danh mục!',
                         ephemeral: true
                     });
                 }
-                
+
                 const embed = new EmbedBuilder()
                     .setTitle('📝 Nhập Thông Tin Sản Phẩm')
                     .setDescription([
@@ -206,15 +181,15 @@ module.exports = {
                     .setColor('#0099ff')
                     .setTimestamp()
                     .setFooter({ text: 'Iris Market • Quản lý sản phẩm' });
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     ephemeral: true
                 });
-                
+
                 return;
             }
-            
+
         } catch (error) {
             console.error('Error in selectHandler:', error);
             await interaction.reply({

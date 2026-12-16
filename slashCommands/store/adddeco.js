@@ -1,8 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-
-const DB_PATH = path.join(__dirname, '../../database/decorations.json');
+const decorationsRepo = require('../../database/repositories/decorationsRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -20,7 +17,7 @@ module.exports = {
             option.setName('hasnitro')
                 .setDescription('Tài khoản có Nitro khi mua')
                 .setRequired(true)),
-    
+
     async execute(interaction) {
         try {
             await interaction.deferReply({ ephemeral: true });
@@ -35,7 +32,7 @@ module.exports = {
                     .setTitle('❌ Lỗi!')
                     .setDescription('Giá phải lớn hơn 0 VND')
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
@@ -44,35 +41,16 @@ module.exports = {
                     .setTitle('❌ Lỗi!')
                     .setDescription('Giá bán phải nhỏ hơn giá gốc')
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
-            // Read current data
-            const data = JSON.parse(await fs.readFile(DB_PATH, 'utf8'));
-            
-            // Generate new ID
-            const newId = data.decorations.length > 0 
-                ? Math.max(...data.decorations.map(item => item.id)) + 1 
-                : 1;
-
-            // Add new decoration
-            const newDecoration = {
-                id: newId,
-                originalPrice: originalPrice,
-                sellPrice: sellPrice,
-                hasNitro: hasNitro
-            };
-
-            data.decorations.push(newDecoration);
-
-            // Save data
-            await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2));
+            const newDecoration = await decorationsRepo.create({ originalPrice, sellPrice, hasNitro });
 
             const successEmbed = new EmbedBuilder()
                 .setTitle('✅ Thành công!')
                 .setDescription(`Đã thêm decoration mới:\n\n` +
-                    `🆔 **ID:** ${newId}\n` +
+                    `🆔 **ID:** ${newDecoration.id}\n` +
                     `💰 **Giá gốc:** ${originalPrice.toLocaleString('vi-VN')} VND\n` +
                     `💵 **Giá bán:** ${sellPrice.toLocaleString('vi-VN')} VND\n` +
                     `🎯 **Loại tài khoản:** ${hasNitro ? 'Có Nitro' : 'Không có Nitro'}`)
@@ -83,7 +61,7 @@ module.exports = {
 
         } catch (error) {
             console.error('Error in adddeco command:', error);
-            
+
             const errorEmbed = new EmbedBuilder()
                 .setTitle('❌ Lỗi!')
                 .setDescription('Đã xảy ra lỗi khi thêm decoration. Vui lòng thử lại sau.')
@@ -98,4 +76,3 @@ module.exports = {
         }
     }
 };
-

@@ -1,9 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 // Regex để phát hiện URL hình ảnh
 const IMAGE_URL_REGEX = /(https?:\/\/[^\s]+\.(jpg|jpeg|png|gif|webp|bmp|svg))/i;
@@ -40,9 +37,8 @@ module.exports = {
         await interaction.deferReply({ ephemeral: false });
 
         try {
-            // Đọc file orders.json
-            const ordersData = await fs.readFile(DB_PATH, 'utf8');
-            const orders = JSON.parse(ordersData);
+            // Đọc danh sách orders (đã sắp xếp theo purchaseDate tăng dần để replay đúng thứ tự)
+            const orders = { orders: await ordersRepo.getAll() };
 
             if (!orders.orders || orders.orders.length === 0) {
                 return interaction.editReply({

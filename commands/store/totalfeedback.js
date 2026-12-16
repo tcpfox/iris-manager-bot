@@ -1,9 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     name: 'totalfeedback',
@@ -13,17 +10,13 @@ module.exports = {
     
     async execute(message) {
         try {
-            // Đọc file orders.json
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                ordersData = { orders: [] };
-            }
-
             // Đếm tổng số feedback
-            const totalFeedback = ordersData.orders ? ordersData.orders.length : 0;
+            let totalFeedback;
+            try {
+                totalFeedback = await ordersRepo.count();
+            } catch (error) {
+                totalFeedback = 0;
+            }
 
             // Tạo embed
             const embed = new EmbedBuilder()

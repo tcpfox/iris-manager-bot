@@ -1,9 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -14,17 +11,8 @@ module.exports = {
         try {
             await interaction.deferReply({ ephemeral: false });
 
-            // Đọc file orders.json
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                ordersData = { orders: [] };
-            }
-
             // Đếm tổng số feedback
-            const totalFeedback = ordersData.orders ? ordersData.orders.length : 0;
+            const totalFeedback = await ordersRepo.count();
 
             // Tạo embed
             const embed = new EmbedBuilder()

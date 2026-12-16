@@ -1,9 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
 const ITEMS_PER_PAGE = 10; // Số khách hàng mỗi trang
 
 module.exports = {
@@ -15,50 +13,17 @@ module.exports = {
         try {
             await interaction.deferReply();
 
-            // Đọc dữ liệu đơn hàng
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return interaction.editReply('❌ Không thể đọc dữ liệu đơn hàng!');
-            }
+            // Lấy thống kê tổng và bảng xếp hạng từ database
+            const { totalOrders, uniqueCustomers, totalRevenue } = await ordersRepo.getOrderTotals();
+            const leaderboardStats = await ordersRepo.getLeaderboardStats();
 
-            const orders = ordersData.orders || [];
-
-            // Tính toán thống kê tổng
-            const totalOrders = orders.length;
-            const uniqueCustomers = new Set(orders.map(order => order.userId)).size;
-            const totalRevenue = orders.reduce((sum, order) => {
-                const price = order.price || 0;
-                return sum + price;
-            }, 0);
-
-            // Tính tổng tiền mỗi khách hàng
-            const customerStats = new Map();
-
-            for (const order of orders) {
-                const userId = order.userId;
-                const username = order.username || 'Unknown';
-                const price = order.price || 0;
-
-                if (!customerStats.has(userId)) {
-                    customerStats.set(userId, {
-                        userId: userId,
-                        username: username,
-                        totalSpent: 0,
-                        orderCount: 0
-                    });
-                }
-
-                const stats = customerStats.get(userId);
-                stats.totalSpent += price;
-                stats.orderCount += 1;
-            }
-
-            // Chuyển Map thành Array và sắp xếp theo tổng tiền giảm dần
-            const sortedCustomers = Array.from(customerStats.values())
-                .sort((a, b) => b.totalSpent - a.totalSpent);
+            // Đã sắp xếp theo tổng tiền giảm dần ở tầng SQL
+            const sortedCustomers = leaderboardStats.map(stat => ({
+                userId: stat.userId,
+                username: stat.username || 'Unknown',
+                totalSpent: stat.totalSpent,
+                orderCount: stat.orderCount
+            }));
 
             const totalPages = Math.ceil(sortedCustomers.length / ITEMS_PER_PAGE) || 1;
             let currentPage = 1;

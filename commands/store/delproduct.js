@@ -1,11 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    products: path.join(__dirname, '../../database/products.json')
-};
+const productsRepo = require('../../database/repositories/productsRepo');
 
 module.exports = {
     name: 'delproduct',
@@ -50,26 +45,12 @@ module.exports = {
 
             const loadingMessage = await message.reply({ embeds: [loadingEmbed] });
 
-            const productsData = await fs.readFile(DB_PATH.products, 'utf8');
-            const products = JSON.parse(productsData);
-
-            // Find the product by name
-            const productIndex = products.items.findIndex(product => 
-                product.name.toLowerCase() === productName.toLowerCase()
-            );
-            if (productIndex === -1) {
+            const product = await productsRepo.removeByName(productName);
+            if (!product) {
                 return await loadingMessage.edit({
                     content: '❌ Không tìm thấy sản phẩm với tên này!'
                 });
             }
-
-            const product = products.items[productIndex];
-
-            // Remove the product
-            products.items.splice(productIndex, 1);
-
-            // Save changes
-            await fs.writeFile(DB_PATH.products, JSON.stringify(products, null, 2));
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Xóa sản phẩm thành công!')

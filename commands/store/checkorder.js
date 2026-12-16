@@ -1,10 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
 const warrantyUtils = require('../../utils/warrantyUtils');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     name: 'checkorder',
@@ -20,19 +17,8 @@ module.exports = {
 
             const orderId = args[0];
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return message.reply('❌ Không tìm thấy database đơn hàng!');
-            }
-
             // Find order
-            const order = ordersData.orders.find(o => 
-                o.orderId === orderId || o.orderId === `ORD${orderId}`
-            );
+            const order = await ordersRepo.findByIdFlexible(orderId);
 
             if (!order) {
                 return message.reply(`❌ Không tìm thấy đơn hàng với mã: \`${orderId}\``);

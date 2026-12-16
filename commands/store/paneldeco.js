@@ -1,11 +1,5 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    decorations: path.join(__dirname, '../../database/decorations.json')
-};
 
 module.exports = {
     name: 'paneldeco',
@@ -64,9 +58,6 @@ module.exports = {
             // Clear existing messages
             const messages = await decoChannel.messages.fetch({ limit: 100 });
             await decoChannel.bulkDelete(messages);
-
-            // Read decoration database
-            const decorations = JSON.parse(await fs.readFile(DB_PATH.decorations, 'utf8'));
 
             // Create header embed
             const headerEmbed = new EmbedBuilder()

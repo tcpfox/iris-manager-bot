@@ -1,35 +1,9 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
+const categoriesRepo = require('../../database/repositories/categoriesRepo');
+const productsRepo = require('../../database/repositories/productsRepo');
+const { categoryAutocomplete } = require('../../utils/commandHelpers');
 
-const DB_PATH = {
-    categories: path.join(__dirname, '../../database/categories.json'),
-    products: path.join(__dirname, '../../database/products.json')
-};
-
-// Tạo choices cơ bản từ categories.json
-let categoryChoices = [];
-try {
-    const categoriesData = require('../../database/categories.json');
-    if (categoriesData.items && categoriesData.items.length > 0) {
-        categoryChoices = categoriesData.items.map(cat => ({
-            name: cat.name,
-            value: cat.name
-        }));
-    }
-} catch (error) {
-    console.error('Error loading category choices:', error);
-    categoryChoices = [
-        { name: 'Nitro', value: 'Nitro' },
-        { name: 'Boost Server', value: 'Boost Server' },
-        { name: 'Spotify', value: 'Spotify' },
-        { name: 'Netflix', value: 'Netflix' },
-        { name: 'Youtube', value: 'Youtube' }
-    ];
-}
-
-// Tạo command builder với choices có sẵn
 const commandBuilder = new SlashCommandBuilder()
     .setName('addproduct')
     .setDescription('Thêm một sản phẩm mới vào cửa hàng.')
@@ -37,7 +11,7 @@ const commandBuilder = new SlashCommandBuilder()
         option.setName('category')
             .setDescription('Chọn danh mục cho sản phẩm')
             .setRequired(true)
-            .addChoices(...categoryChoices))
+            .setAutocomplete(true))
     .addStringOption(option =>
        option.setName('proname')
             .setDescription('Tên sản phẩm')
@@ -58,6 +32,10 @@ const commandBuilder = new SlashCommandBuilder()
 module.exports = {
     data: commandBuilder,
 
+    async autocomplete(interaction) {
+        await categoryAutocomplete(interaction);
+    },
+
     async execute(interaction) {
         try {
             await interaction.deferReply({ ephemeral: true });
@@ -68,17 +46,7 @@ module.exports = {
             const price = interaction.options.getInteger('price');
             const imageUrl = interaction.options.getString('image') || config.GIFIMG;
 
-            // Đọc dữ liệu categories và products
-            const categoriesData = await fs.readFile(DB_PATH.categories, 'utf8');
-            const categories = JSON.parse(categoriesData);
-            
-            const productsData = await fs.readFile(DB_PATH.products, 'utf8');
-            const products = JSON.parse(productsData);
-
-            // Tìm category
-            const category = categories.items.find(cat => 
-                cat.name.toLowerCase() === categoryName.toLowerCase()
-            );
+            const category = await categoriesRepo.getByName(categoryName);
 
             if (!category) {
                 return await interaction.editReply({
@@ -92,10 +60,7 @@ module.exports = {
                 .replace(/[^a-z0-9\s]/g, '')
                 .replace(/\s+/g, '_');
 
-            // Kiểm tra xem product đã tồn tại chưa
-            const existingProduct = products.items.find(prod => 
-                prod.name.toLowerCase() === productName.toLowerCase()
-            );
+            const existingProduct = await productsRepo.getByName(productName);
 
             if (existingProduct) {
                 return await interaction.editReply({
@@ -104,8 +69,7 @@ module.exports = {
                 });
             }
 
-            // Tạo sản phẩm mới
-            const newProduct = {
+            const newProduct = await productsRepo.create({
                 id: productId,
                 name: productName,
                 description: description,
@@ -115,11 +79,7 @@ module.exports = {
                 additionalInfo: "Không có thông tin thêm",
                 createdAt: new Date().toISOString(),
                 createdBy: interaction.user.id
-            };
-
-            // Thêm sản phẩm vào database
-            products.items.push(newProduct);
-            await fs.writeFile(DB_PATH.products, JSON.stringify(products, null, 4));
+            });
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Thêm Sản Phẩm Thành Công')

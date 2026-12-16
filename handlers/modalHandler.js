@@ -1,15 +1,10 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-
-const DB_PATH = {
-    products: path.join(__dirname, '../database/products.json')
-};
+const productsRepo = require('../database/repositories/productsRepo');
 
 module.exports = {
     async execute(interaction) {
         const customId = interaction.customId;
-        
+
         try {
             // Xử lý modal editrequest
             if (customId.startsWith('editrequest_modal_')) {
@@ -24,52 +19,42 @@ module.exports = {
                 console.log('Parsed productId:', productId);
                 console.log('Parsed type:', type);
 
-                // Đọc dữ liệu products
-                const productsData = await fs.readFile(DB_PATH.products, 'utf8');
-                const products = JSON.parse(productsData);
-
                 // Tìm sản phẩm theo ID hoặc tên
-                let productIndex = products.items.findIndex(prod => prod.id === productId);
-                
+                let product = await productsRepo.getById(productId);
+
                 // Nếu không tìm thấy theo ID, thử tìm theo tên
-                if (productIndex === -1) {
-                    productIndex = products.items.findIndex(prod => 
+                if (!product) {
+                    const allProducts = await productsRepo.getAll();
+                    product = allProducts.find(prod =>
                         prod.name.toLowerCase().includes(productId.toLowerCase()) ||
                         productId.toLowerCase().includes(prod.name.toLowerCase())
                     );
                 }
 
-                if (productIndex === -1) {
+                if (!product) {
                     return await interaction.reply({
                         content: `❌ Không tìm thấy sản phẩm với ID: ${productId}!`,
                         ephemeral: true
                     });
                 }
 
-                const product = products.items[productIndex];
+                const fields = type === 'request'
+                    ? { requestContent: content }
+                    : { tosContent: content };
 
-                // Cập nhật nội dung theo type
-                if (type === 'request') {
-                    product.requestContent = content;
-                } else if (type === 'tos') {
-                    product.tosContent = content;
-                }
-
-                // Cập nhật database
-                products.items[productIndex] = product;
-                await fs.writeFile(DB_PATH.products, JSON.stringify(products, null, 4));
+                const updatedProduct = await productsRepo.update(product.id, fields);
 
                 const embed = new EmbedBuilder()
                     .setTitle('✅ Chỉnh Sửa Yêu Cầu Thành Công')
                     .setDescription([
-                        `**Sản phẩm:** ${product.name}`,
+                        `**Sản phẩm:** ${updatedProduct.name}`,
                         `**Loại:** ${type === 'request' ? 'Yêu Cầu Khi Mua' : 'Term of Service'}`,
                         `**Nội dung:** ${content}`,
                         '',
                         'Nội dung đã được cập nhật và sẽ hiển thị khi khách hàng nhấn vào button tương ứng.'
                     ].join('\n'))
                     .setColor('#ffaa00')
-                    .setThumbnail(product.imageUrl)
+                    .setThumbnail(updatedProduct.imageUrl)
                     .setTimestamp()
                     .setFooter({ text: 'Iris Market • Quản lý sản phẩm' });
 
@@ -78,17 +63,17 @@ module.exports = {
                     ephemeral: true
                 });
             }
-            
+
             // Xử lý modal tùy theo customId
             if (customId === 'example_modal') {
                 const input = interaction.fields.getTextInputValue('input_field');
-                
+
                 await interaction.reply({
                     content: `✅ Bạn đã nhập: ${input}`,
                     ephemeral: true
                 });
             }
-            
+
         } catch (error) {
             console.error('Error in modal handler:', error);
             await interaction.reply({

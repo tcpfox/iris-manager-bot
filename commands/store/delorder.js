@@ -1,10 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
 const { hasStaffRole } = require('../../utils/helpers');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     name: 'delorder',
@@ -26,29 +23,15 @@ module.exports = {
 
             const orderId = args[0];
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return message.reply('❌ Không tìm thấy database đơn hàng!');
-            }
-
             // Find order
-            const orderIndex = ordersData.orders.findIndex(order => 
-                order.orderId === orderId
-            );
+            const deletedOrder = await ordersRepo.getById(orderId);
 
-            if (orderIndex === -1) {
+            if (!deletedOrder) {
                 return message.reply(`❌ Không tìm thấy đơn hàng với mã: \`${orderId}\``);
             }
 
-            const deletedOrder = ordersData.orders[orderIndex];
-
             // Remove order
-            ordersData.orders.splice(orderIndex, 1);
-            await fs.writeFile(DB_PATH, JSON.stringify(ordersData, null, 4));
+            await ordersRepo.remove(orderId);
 
             // Format date for display
             const purchaseDate = new Date(deletedOrder.purchaseDate);

@@ -1,41 +1,32 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
+const { EmbedBuilder } = require('discord.js');
 const config = require('../config');
-
-const DB_PATH = {
-    products: path.join(__dirname, '../database/products.json'),
-    categories: path.join(__dirname, '../database/categories.json'),
-    decorations: path.join(__dirname, '../database/decorations.json')
-};
+const productsRepo = require('../database/repositories/productsRepo');
+const categoriesRepo = require('../database/repositories/categoriesRepo');
+const decorationsRepo = require('../database/repositories/decorationsRepo');
 
 module.exports = {
     async execute(interaction) {
         const customId = interaction.customId;
-        
+
         try {
             // Xử lý button "Yêu Cầu Khi Mua"
             if (customId.startsWith('buy_request_')) {
                 const productName = customId.replace('buy_request_', '');
-                
-                // Đọc dữ liệu sản phẩm
-                const products = JSON.parse(await fs.readFile(DB_PATH.products, 'utf8'));
-                const product = products.items.find(prod => 
-                    prod.name.toLowerCase() === productName.toLowerCase()
-                );
-                
+
+                const product = await productsRepo.getByName(productName);
+
                 if (!product) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy sản phẩm!',
                         ephemeral: true
                     });
                 }
-                
+
                 // Debug log
                 console.log('Product found:', product.name);
                 console.log('Request content from DB:', product.requestContent);
                 console.log('Has requestContent:', !!product.requestContent);
-                
+
                 // Sử dụng nội dung từ database hoặc fallback
                 const requestContent = product.requestContent || [
                     '**Hướng dẫn mua hàng:**',
@@ -49,7 +40,7 @@ module.exports = {
                     '• Không tự ý chuyển khoản trước khi được xác nhận',
                     '• Liên hệ admin nếu có thắc mắc'
                 ].join('\n');
-                
+
                 console.log('Final requestContent:', requestContent);
 
                 const embed = new EmbedBuilder()
@@ -62,39 +53,35 @@ module.exports = {
                     ].join('\n'))
                     .setColor('#6A6AFF')
                     .setTimestamp()
-                    .setFooter({ 
-                        text: 'Iris Market • Premium Products & Services', 
-                        iconURL: config.IMG 
+                    .setFooter({
+                        text: 'Iris Market • Premium Products & Services',
+                        iconURL: config.IMG
                     });
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     ephemeral: true
                 });
             }
-            
+
             // Xử lý button "Term of Service"
             if (customId.startsWith('tos_')) {
                 const productName = customId.replace('tos_', '');
-                
-                // Đọc dữ liệu sản phẩm
-                const products = JSON.parse(await fs.readFile(DB_PATH.products, 'utf8'));
-                const product = products.items.find(prod => 
-                    prod.name.toLowerCase() === productName.toLowerCase()
-                );
-                
+
+                const product = await productsRepo.getByName(productName);
+
                 if (!product) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy sản phẩm!',
                         ephemeral: true
                     });
                 }
-                
+
                 // Debug log
                 console.log('Product found (TOS):', product.name);
                 console.log('TOS content from DB:', product.tosContent);
                 console.log('Has tosContent:', !!product.tosContent);
-                
+
                 // Sử dụng nội dung từ database hoặc fallback
                 const tosContent = product.tosContent || [
                     '**Điều khoản dịch vụ:**',
@@ -116,7 +103,7 @@ module.exports = {
                     '',
                     'Bằng việc mua hàng, bạn đồng ý với các điều khoản trên.'
                 ].join('\n');
-                
+
                 console.log('Final tosContent:', tosContent);
 
                 const embed = new EmbedBuilder()
@@ -129,37 +116,30 @@ module.exports = {
                     ].join('\n'))
                     .setColor('#2D2D33')
                     .setTimestamp()
-                    .setFooter({ 
-                        text: 'Iris Market • Premium Products & Services', 
-                        iconURL: config.IMG 
+                    .setFooter({
+                        text: 'Iris Market • Premium Products & Services',
+                        iconURL: config.IMG
                     });
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     ephemeral: true
                 });
             }
-            
+
             // Xử lý các button khác
             // Xử lý category buttons từ addproduct
             if (customId.startsWith('category_')) {
                 const categoryName = customId.replace('category_', '');
-                
-                // Đọc dữ liệu danh mục
-                const categoriesData = await fs.readFile(DB_PATH.categories, 'utf8');
-                const categories = JSON.parse(categoriesData);
-                
-                // Tìm category
-                const category = categories.items.find(cat => 
-                    cat.name.toLowerCase() === categoryName.toLowerCase()
-                );
+
+                const category = await categoriesRepo.getByName(categoryName);
                 if (!category) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy danh mục!',
                         ephemeral: true
                     });
                 }
-                
+
                 const embed = new EmbedBuilder()
                     .setTitle('📝 Nhập Thông Tin Sản Phẩm')
                     .setDescription([
@@ -181,26 +161,22 @@ module.exports = {
                     .setColor('#0099ff')
                     .setTimestamp()
                     .setFooter({ text: 'Iris Market • Quản lý sản phẩm' });
-                
+
                 await interaction.reply({
                     embeds: [embed],
                     ephemeral: true
                 });
-                
+
                 return;
             }
 
             // Xử lý decoration buttons
             // Buy decoration request button
             if (customId.startsWith('buy_deco_request_')) {
-                const decorationName = customId.replace('buy_deco_request_', '');
-                
-                // Đọc dữ liệu decorations
-                const decorations = JSON.parse(await fs.readFile(DB_PATH.decorations, 'utf8'));
-                const decoration = decorations.items.find(deco => 
-                    deco.name.toLowerCase() === decorationName.toLowerCase()
-                );
-                
+                const decorationId = parseInt(customId.replace('buy_deco_request_', ''), 10);
+
+                const decoration = await decorationsRepo.getById(decorationId);
+
                 if (!decoration) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy decoration!',
@@ -208,8 +184,7 @@ module.exports = {
                     });
                 }
 
-                // Sử dụng nội dung từ database hoặc fallback
-                const requestContent = decoration.requestContent || [
+                const requestContent = [
                     '**Hướng dẫn mua decoration:**',
                     '1. Chọn decoration bạn muốn mua',
                     '2. Liên hệ admin qua ticket',
@@ -224,9 +199,10 @@ module.exports = {
                 const embed = new EmbedBuilder()
                     .setTitle('🎨 Yêu Cầu Mua Decoration')
                     .setDescription([
-                        `**Decoration:** ${decoration.name}`,
-                        `**Giá with Nitro:** ${decoration.prices.withNitro.avatar.toLocaleString()}₫`,
-                        `**Giá without Nitro:** ${decoration.prices.withoutNitro.avatar.toLocaleString()}₫`,
+                        `**Decoration:** #${decoration.id}`,
+                        `**Giá gốc:** ${decoration.originalPrice.toLocaleString()}₫`,
+                        `**Giá bán:** ${decoration.sellPrice.toLocaleString()}₫`,
+                        `**Loại tài khoản:** ${decoration.hasNitro ? 'Có Nitro' : 'Không có Nitro'}`,
                         '',
                         requestContent
                     ].join('\n'))
@@ -242,14 +218,10 @@ module.exports = {
 
             // Decoration TOS button
             if (customId.startsWith('deco_tos_')) {
-                const decorationName = customId.replace('deco_tos_', '');
-                
-                // Đọc dữ liệu decorations
-                const decorations = JSON.parse(await fs.readFile(DB_PATH.decorations, 'utf8'));
-                const decoration = decorations.items.find(deco => 
-                    deco.name.toLowerCase() === decorationName.toLowerCase()
-                );
-                
+                const decorationId = parseInt(customId.replace('deco_tos_', ''), 10);
+
+                const decoration = await decorationsRepo.getById(decorationId);
+
                 if (!decoration) {
                     return await interaction.reply({
                         content: '❌ Không tìm thấy decoration!',
@@ -257,8 +229,7 @@ module.exports = {
                     });
                 }
 
-                // Sử dụng nội dung từ database hoặc fallback
-                const tosContent = decoration.tosContent || [
+                const tosContent = [
                     '**Điều khoản dịch vụ Decoration:**',
                     '',
                     '**1. Quy định:**',
@@ -279,7 +250,7 @@ module.exports = {
                 const embed = new EmbedBuilder()
                     .setTitle('📄 Term of Service - Decoration')
                     .setDescription([
-                        `**Decoration:** ${decoration.name}`,
+                        `**Decoration:** #${decoration.id}`,
                         '',
                         tosContent
                     ].join('\n'))
@@ -292,7 +263,7 @@ module.exports = {
                     ephemeral: true
                 });
             }
-            
+
         } catch (error) {
             console.error('Error in buttonHandler:', error);
             await interaction.reply({

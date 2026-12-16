@@ -1,11 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    decorations: path.join(__dirname, '../../database/decorations.json')
-};
+const decorationsRepo = require('../../database/repositories/decorationsRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -63,13 +58,13 @@ module.exports = {
             await decoChannel.bulkDelete(messages);
 
             // Read decoration database
-            const decorations = JSON.parse(await fs.readFile(DB_PATH.decorations, 'utf8'));
+            const decorations = await decorationsRepo.getAll();
 
             // Separate decorations by Nitro status and sort by original price
-            const withNitroDecorations = decorations.decorations
+            const withNitroDecorations = decorations
                 .filter(deco => deco.hasNitro)
                 .sort((a, b) => a.originalPrice - b.originalPrice);
-            const withoutNitroDecorations = decorations.decorations
+            const withoutNitroDecorations = decorations
                 .filter(deco => !deco.hasNitro)
                 .sort((a, b) => a.originalPrice - b.originalPrice);
 

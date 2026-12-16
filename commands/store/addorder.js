@@ -1,10 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
 const { hasStaffRole } = require('../../utils/helpers');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     name: 'addorder',
@@ -112,15 +109,6 @@ module.exports = {
                 console.error(`⚠️ Không tìm thấy default seller: ${defaultSellerUsername} - ${error.message}`);
             }
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                ordersData = { orders: [] };
-            }
-
             // Create new order
             const newOrder = {
                 orderId: orderId,
@@ -140,8 +128,7 @@ module.exports = {
             };
 
             // Add order to database
-            ordersData.orders.push(newOrder);
-            await fs.writeFile(DB_PATH, JSON.stringify(ordersData, null, 4));
+            await ordersRepo.create(newOrder);
 
             // Format date for display
             const formattedDate = purchaseDate.toLocaleDateString('vi-VN', {

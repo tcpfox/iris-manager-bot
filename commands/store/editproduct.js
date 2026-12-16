@@ -1,12 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-
-const DB_PATH = {
-    categories: path.join(__dirname, '../../database/categories.json'),
-    products: path.join(__dirname, '../../database/products.json')
-};
+const productsRepo = require('../../database/repositories/productsRepo');
+const categoriesRepo = require('../../database/repositories/categoriesRepo');
 
 module.exports = {
     name: 'editproduct',
@@ -64,21 +59,15 @@ module.exports = {
 
             const loadingMessage = await message.reply({ embeds: [loadingEmbed] });
 
-            const productsData = await fs.readFile(DB_PATH.products, 'utf8');
-            const products = JSON.parse(productsData);
-
-            // Find the product by name
-            const productIndex = products.items.findIndex(product => 
-                product.name.toLowerCase() === productName.toLowerCase()
-            );
-            if (productIndex === -1) {
+            const product = await productsRepo.getByName(productName);
+            if (!product) {
                 return await loadingMessage.edit({
                     content: '❌ Không tìm thấy sản phẩm với tên này!'
                 });
             }
 
-            const product = products.items[productIndex];
             const oldValue = product[field];
+            const fields = {};
 
             // Validate field-specific data
             if (field === 'price') {
@@ -88,30 +77,22 @@ module.exports = {
                         content: '❌ Giá sản phẩm phải là số dương!'
                     });
                 }
-                product[field] = price;
+                fields.price = price;
             } else if (field === 'categoryName') {
                 // Check if category exists
-                const categoriesData = await fs.readFile(DB_PATH.categories, 'utf8');
-                const categories = JSON.parse(categoriesData);
-                const category = categories.items.find(cat => 
-                    cat.name.toLowerCase() === newValue.toLowerCase()
-                );
+                const category = await categoriesRepo.getByName(newValue);
                 if (!category) {
                     return await loadingMessage.edit({
                         content: '❌ Không tìm thấy danh mục với tên này!'
                     });
                 }
-                product.categoryId = category.id;
+                fields.categoryId = category.id;
             } else {
-                product[field] = newValue;
+                fields[field] = newValue;
             }
 
-            // Update timestamp
-            product.updatedAt = new Date().toISOString();
-            product.updatedBy = message.author.id;
-
-            // Save changes
-            await fs.writeFile(DB_PATH.products, JSON.stringify(products, null, 2));
+            const updatedProduct = await productsRepo.update(product.id, fields);
+            Object.assign(product, updatedProduct);
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Chỉnh sửa sản phẩm thành công!')

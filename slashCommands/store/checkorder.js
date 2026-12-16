@@ -1,10 +1,8 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
 const warrantyUtils = require('../../utils/warrantyUtils');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
 const deadlineHours = config.WARRANTY?.FEEDBACK_DEADLINE_HOURS || 24;
 
 module.exports = {
@@ -22,22 +20,8 @@ module.exports = {
 
             const orderId = interaction.options.getString('orderid');
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return await interaction.editReply({
-                    content: '❌ Không tìm thấy database đơn hàng!',
-                    ephemeral: true
-                });
-            }
-
             // Find order
-            const order = ordersData.orders.find(o => 
-                o.orderId === orderId || o.orderId === `ORD${orderId}`
-            );
+            const order = await ordersRepo.findByIdFlexible(orderId);
 
             if (!order) {
                 return await interaction.editReply({

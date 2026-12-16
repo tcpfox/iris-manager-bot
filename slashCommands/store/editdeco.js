@@ -1,8 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
-
-const DB_PATH = path.join(__dirname, '../../database/decorations.json');
+const decorationsRepo = require('../../database/repositories/decorationsRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -24,7 +21,7 @@ module.exports = {
             option.setName('hasnitro')
                 .setDescription('Loại tài khoản mới (có Nitro hay không)')
                 .setRequired(false)),
-    
+
     async execute(interaction) {
         try {
             await interaction.deferReply({ ephemeral: true });
@@ -34,18 +31,14 @@ module.exports = {
             const newSellPrice = interaction.options.getInteger('sellprice');
             const newHasNitro = interaction.options.getBoolean('hasnitro');
 
-            // Read current data
-            const data = JSON.parse(await fs.readFile(DB_PATH, 'utf8'));
-            
-            // Find decoration to edit
-            const decoration = data.decorations.find(item => item.id === decorationId);
-            
+            const decoration = await decorationsRepo.getById(decorationId);
+
             if (!decoration) {
                 const errorEmbed = new EmbedBuilder()
                     .setTitle('❌ Lỗi!')
                     .setDescription(`Không tìm thấy decoration với ID: ${decorationId}`)
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
@@ -55,7 +48,7 @@ module.exports = {
                     .setTitle('❌ Lỗi!')
                     .setDescription('Vui lòng cung cấp ít nhất một trường để chỉnh sửa')
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
@@ -66,39 +59,42 @@ module.exports = {
                 hasNitro: decoration.hasNitro
             };
 
-            // Update fields if provided
-            if (newOriginalPrice !== null) decoration.originalPrice = newOriginalPrice;
-            if (newSellPrice !== null) decoration.sellPrice = newSellPrice;
-            if (newHasNitro !== null) decoration.hasNitro = newHasNitro;
+            const fields = {};
+            if (newOriginalPrice !== null) fields.originalPrice = newOriginalPrice;
+            if (newSellPrice !== null) fields.sellPrice = newSellPrice;
+            if (newHasNitro !== null) fields.hasNitro = newHasNitro;
+
+            const nextOriginalPrice = newOriginalPrice !== null ? newOriginalPrice : decoration.originalPrice;
+            const nextSellPrice = newSellPrice !== null ? newSellPrice : decoration.sellPrice;
+            const nextHasNitro = newHasNitro !== null ? newHasNitro : decoration.hasNitro;
 
             // Validate prices
-            if (decoration.originalPrice <= 0 || decoration.sellPrice <= 0) {
+            if (nextOriginalPrice <= 0 || nextSellPrice <= 0) {
                 const errorEmbed = new EmbedBuilder()
                     .setTitle('❌ Lỗi!')
                     .setDescription('Giá phải lớn hơn 0 VND')
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
-            if (decoration.sellPrice >= decoration.originalPrice) {
+            if (nextSellPrice >= nextOriginalPrice) {
                 const errorEmbed = new EmbedBuilder()
                     .setTitle('❌ Lỗi!')
                     .setDescription('Giá bán phải nhỏ hơn giá gốc')
                     .setColor('#ff0000');
-                
+
                 return await interaction.editReply({ embeds: [errorEmbed] });
             }
 
-            // Save data
-            await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2));
+            await decorationsRepo.update(decorationId, fields);
 
             const successEmbed = new EmbedBuilder()
                 .setTitle('✅ Thành công!')
                 .setDescription(`Đã chỉnh sửa decoration ID ${decorationId}:\n\n` +
-                    `💰 **Giá gốc:** ${oldValues.originalPrice.toLocaleString('vi-VN')} VND → ${decoration.originalPrice.toLocaleString('vi-VN')} VND\n` +
-                    `💵 **Giá bán:** ${oldValues.sellPrice.toLocaleString('vi-VN')} VND → ${decoration.sellPrice.toLocaleString('vi-VN')} VND\n` +
-                    `🎯 **Loại tài khoản:** ${oldValues.hasNitro ? 'Có Nitro' : 'Không có Nitro'} → ${decoration.hasNitro ? 'Có Nitro' : 'Không có Nitro'}`)
+                    `💰 **Giá gốc:** ${oldValues.originalPrice.toLocaleString('vi-VN')} VND → ${nextOriginalPrice.toLocaleString('vi-VN')} VND\n` +
+                    `💵 **Giá bán:** ${oldValues.sellPrice.toLocaleString('vi-VN')} VND → ${nextSellPrice.toLocaleString('vi-VN')} VND\n` +
+                    `🎯 **Loại tài khoản:** ${oldValues.hasNitro ? 'Có Nitro' : 'Không có Nitro'} → ${nextHasNitro ? 'Có Nitro' : 'Không có Nitro'}`)
                 .setColor('#00ff00')
                 .setTimestamp();
 
@@ -106,7 +102,7 @@ module.exports = {
 
         } catch (error) {
             console.error('Error in editdeco command:', error);
-            
+
             const errorEmbed = new EmbedBuilder()
                 .setTitle('❌ Lỗi!')
                 .setDescription('Đã xảy ra lỗi khi chỉnh sửa decoration. Vui lòng thử lại sau.')
@@ -121,4 +117,3 @@ module.exports = {
         }
     }
 };
-

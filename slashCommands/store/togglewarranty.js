@@ -1,11 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const fs = require('fs').promises;
-const path = require('path');
 const config = require('../../config');
-const warrantyUtils = require('../../utils/warrantyUtils');
 const { hasStaffRole } = require('../../utils/helpers');
-
-const DB_PATH = path.join(__dirname, '../../database/orders.json');
+const ordersRepo = require('../../database/repositories/ordersRepo');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -31,22 +27,8 @@ module.exports = {
 
             const orderId = interaction.options.getString('orderid');
 
-            // Read existing orders
-            let ordersData;
-            try {
-                const data = await fs.readFile(DB_PATH, 'utf8');
-                ordersData = JSON.parse(data);
-            } catch (error) {
-                return await interaction.editReply({
-                    content: '❌ Không tìm thấy database đơn hàng!',
-                    ephemeral: true
-                });
-            }
-
             // Find order
-            const order = ordersData.orders.find(o => 
-                o.orderId === orderId || o.orderId === `ORD${orderId}`
-            );
+            const order = await ordersRepo.findByIdFlexible(orderId);
 
             if (!order) {
                 return await interaction.editReply({
@@ -57,13 +39,13 @@ module.exports = {
 
             // Lưu trạng thái cũ
             const oldWarrantyEligible = order.warrantyEligible !== false;
-            
+
             // Chuyển đổi trạng thái: nếu đang có thì thành không, nếu đang không thì thành có
             const newWarrantyEligible = !oldWarrantyEligible;
             order.warrantyEligible = newWarrantyEligible;
 
             // Save to database
-            await fs.writeFile(DB_PATH, JSON.stringify(ordersData, null, 4));
+            await ordersRepo.update(order.orderId, { warrantyEligible: newWarrantyEligible });
 
             // Try to get user info
             let userMention = null;

@@ -139,3 +139,18 @@ if (fs.existsSync(eventsPath)) {
 
 // Khởi chạy bot
 client.login(config.TOKEN);
+
+// Graceful shutdown: close the Postgres pool before the process exits.
+const db = require('./database/db');
+async function shutdown(signal) {
+    console.log(`\n🛑 Received ${signal}, shutting down...`);
+    try {
+        await db.shutdown();
+    } catch (error) {
+        console.error('❌ Error closing database pool:', error.message);
+    } finally {
+        process.exit(0);
+    }
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

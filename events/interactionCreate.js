@@ -27,6 +27,19 @@ module.exports = {
             }
         }
 
+        // Xử lý autocomplete (category/product live choices thay cho static choices)
+        if (interaction.isAutocomplete()) {
+            const command = interaction.client.slashCommands.get(interaction.commandName);
+            if (command && typeof command.autocomplete === 'function') {
+                try {
+                    await command.autocomplete(interaction);
+                } catch (error) {
+                    console.error('❌ Lỗi autocomplete:', error);
+                }
+            }
+            return;
+        }
+
         // Xử lý button interactions
         if (interaction.isButton()) {
             const buttonHandler = require('../handlers/buttonHandler');
