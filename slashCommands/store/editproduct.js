@@ -3,6 +3,7 @@ const config = require('../../config');
 const categoriesRepo = require('../../database/repositories/categoriesRepo');
 const productsRepo = require('../../database/repositories/productsRepo');
 const { productAutocomplete } = require('../../utils/commandHelpers');
+const panelManager = require('../../utils/panelManager');
 
 const commandBuilder = new SlashCommandBuilder()
     .setName('editproduct')
@@ -101,6 +102,8 @@ module.exports = {
             }
 
             const updatedProduct = await productsRepo.update(product.id, fields);
+
+            await panelManager.updatePriceList(interaction.client);
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Chỉnh Sửa Sản Phẩm Thành Công')

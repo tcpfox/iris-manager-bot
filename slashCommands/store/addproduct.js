@@ -3,6 +3,7 @@ const config = require('../../config');
 const categoriesRepo = require('../../database/repositories/categoriesRepo');
 const productsRepo = require('../../database/repositories/productsRepo');
 const { categoryAutocomplete } = require('../../utils/commandHelpers');
+const panelManager = require('../../utils/panelManager');
 
 const commandBuilder = new SlashCommandBuilder()
     .setName('addproduct')
@@ -80,6 +81,8 @@ module.exports = {
                 createdAt: new Date().toISOString(),
                 createdBy: interaction.user.id
             });
+
+            await panelManager.updatePriceList(interaction.client);
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Thêm Sản Phẩm Thành Công')

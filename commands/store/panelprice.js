@@ -1,13 +1,12 @@
-const { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js');
-const config = require('../../config');
-const categoriesRepo = require('../../database/repositories/categoriesRepo');
+const { EmbedBuilder } = require('discord.js');
+const panelManager = require('../../utils/panelManager');
 
 module.exports = {
     name: 'panelprice',
     description: 'Tạo panel giá sản phẩm',
     usage: 'panelprice',
     aliases: ['pp', 'price'],
-    
+
     async execute(message, args) {
         try {
             const loadingEmbed = new EmbedBuilder()
@@ -18,7 +17,7 @@ module.exports = {
 
             const loadingMessage = await message.reply({ embeds: [loadingEmbed] });
 
-            const success = await this.updatePriceList(message.client);
+            const success = await panelManager.updatePriceList(message.client);
 
             if (success) {
                 const embed = new EmbedBuilder()
@@ -48,85 +47,5 @@ module.exports = {
 
             await message.reply({ embeds: [errorEmbed] });
         }
-    },
-
-    async updatePriceList(client) {
-        try {
-            const priceChannelId = config.CHANNELS.PRICE_CHANNEL;
-            const priceChannel = await client.channels.fetch(priceChannelId);
-            if (!priceChannel) return false;
-
-            // Clear existing messages
-            const messages = await priceChannel.messages.fetch({ limit: 100 });
-            await priceChannel.bulkDelete(messages);
-
-            // Read databases
-            const categories = await categoriesRepo.getAll();
-
-            // Create header embed
-            const headerEmbed = new EmbedBuilder()
-                .setColor('#c8f0ff')
-                .setTitle('Iris Market <a:crown:1319714550920253543>')
-                .setDescription([
-                    '```ini',
-                    '[🛍️ Bảng Giá Sản Phẩm & Dịch Vụ]',
-                    '```',
-                    '',
-                    '<a:sparkles:1323988763390509077> **Hướng dẫn sử dụng:**',
-                    '> Chọn danh mục hoặc sản phẩm từ menu bên dưới',
-                    '> Xem thông tin chi tiết về giá và điều khoản',
-                    '> Tạo ticket để được hỗ trợ mua hàng',
-                    '',
-                    '<a:warning:1323988763390509077> **Lưu ý quan trọng:**',
-                    '```md',
-                    '# Thông tin chung',
-                    '* Giá có thể thay đổi theo thời gian',
-                    '* Đọc kỹ điều khoản trước khi mua hàng',
-                    '* Support 24/7 qua ticket system',
-                    '```',
-                    '',
-                    '<a:gift:1323988763390509077> **Ưu đãi đặc biệt:**',
-                    '> • Giảm giá cho khách hàng thân thiết',
-                    '> • Bảo hành sản phẩm lâu dài',
-                    '> • Hỗ trợ setup miễn phí'
-                ].join('\n'))
-                .setThumbnail(config.THUMB)
-                .setImage(config.GIFIMG)
-                .setTimestamp()
-                .setFooter({ 
-                    text: 'Iris Market • Premium Products & Services', 
-                    iconURL: config.IMG 
-                });
-
-            // Create menu options
-            const menuOptions = categories.map(category => ({
-                label: category.name,
-                value: `category_${category.name}`,
-                description: category.description?.substring(0, 100),
-                emoji: category.icon || '📦'
-            }));
-
-            // Create select menu
-            const row = new ActionRowBuilder()
-                .addComponents(
-                    new StringSelectMenuBuilder()
-                        .setCustomId('menu_select')
-                        .setPlaceholder('🛍️ Chọn sản phẩm hoặc danh mục...')
-                        .addOptions(menuOptions)
-                );
-
-            // Send and pin message
-            const message = await priceChannel.send({
-                embeds: [headerEmbed],
-                components: [row]
-            });
-            await message.pin();
-
-            return true;
-        } catch (error) {
-            console.error('Error updating price list:', error);
-            return false;
-        }
-    },
-
+    }
 };

@@ -96,11 +96,19 @@ function createMockInteraction({
     const panelChannelSent = [];
     let bulkDeleted = false;
     let pinnedCount = 0;
+    let panelMsgCounter = 0;
 
+    // Each test gets a fresh, empty channel (no cross-call message storage), so a
+    // single-ID fetch always misses -- panelManager treats that as "message missing,
+    // send fresh" rather than an error. bulkDelete is kept only as a safety net: panel
+    // code should never call it (edit-in-place / individual delete only).
     const fakePanelChannel = {
         id: 'channel_panel_test',
         messages: {
-            async fetch() {
+            async fetch(arg) {
+                if (typeof arg === 'string') {
+                    return undefined;
+                }
                 return [];
             }
         },
@@ -109,8 +117,11 @@ function createMockInteraction({
         },
         async send(payload) {
             panelChannelSent.push(payload);
+            panelMsgCounter += 1;
             return {
                 ...payload,
+                id: `panel_msg_test_${panelMsgCounter}`,
+                author: { id: 'test_bot_user_id' },
                 async pin() {
                     pinnedCount += 1;
                 }
@@ -206,6 +217,7 @@ function createMockInteraction({
             }
         },
         client: {
+            user: { id: 'test_bot_user_id' },
             slashCommands: slashCommands || new Map(),
             users: {
                 async fetch(uid) {

@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const decorationsRepo = require('../../database/repositories/decorationsRepo');
+const panelManager = require('../../utils/panelManager');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -88,6 +89,8 @@ module.exports = {
             }
 
             await decorationsRepo.update(decorationId, fields);
+
+            await panelManager.updateDecoList(interaction.client);
 
             const successEmbed = new EmbedBuilder()
                 .setTitle('✅ Thành công!')

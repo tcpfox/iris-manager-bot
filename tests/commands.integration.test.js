@@ -13,6 +13,13 @@ const ordersRepo = require('../database/repositories/ordersRepo');
 const productsRepo = require('../database/repositories/productsRepo');
 const decorationsRepo = require('../database/repositories/decorationsRepo');
 const categoriesRepo = require('../database/repositories/categoriesRepo');
+const botStateRepo = require('../database/repositories/botStateRepo');
+const { PRICE_PANEL_STATE_KEY, DECO_PANEL_STATE_KEY } = require('../utils/panelManager');
+
+async function cleanupPanelState() {
+    await botStateRepo.remove(PRICE_PANEL_STATE_KEY);
+    await botStateRepo.remove(DECO_PANEL_STATE_KEY);
+}
 
 const interactionCreate = require('../events/interactionCreate');
 const addorder = require('../slashCommands/store/addorder');
@@ -141,18 +148,22 @@ describe('Read-Only Slash Commands Integration (Mocked Discord Interactions)', (
     });
 
     it('/panelprice and /paneldeco post and pin panels with mocked Discord channel', async () => {
-        const ixPrice = createMockInteraction({ commandName: 'panelprice' });
-        await panelprice.execute(ixPrice);
-        assert.equal(ixPrice._panelChannelSent.length, 1);
-        const menuOptions = ixPrice._panelChannelSent[0].components[0].components[0].options;
-        assert.equal(menuOptions.length, EXPECTED_COUNTS.categories);
-        assert.equal(ixPrice._getPanelMeta().pinnedCount, 1);
+        try {
+            const ixPrice = createMockInteraction({ commandName: 'panelprice' });
+            await panelprice.execute(ixPrice);
+            assert.equal(ixPrice._panelChannelSent.length, 1);
+            const menuOptions = ixPrice._panelChannelSent[0].components[0].components[0].options;
+            assert.equal(menuOptions.length, EXPECTED_COUNTS.categories);
+            assert.equal(ixPrice._getPanelMeta().pinnedCount, 1);
 
-        const ixDeco = createMockInteraction({ commandName: 'paneldeco' });
-        await paneldeco.execute(ixDeco);
-        assert.equal(ixDeco._panelChannelSent.length, 1);
-        assert.equal(ixDeco._panelChannelSent[0].components[0].components.length, 2);
-        assert.equal(ixDeco._getPanelMeta().pinnedCount, 1);
+            const ixDeco = createMockInteraction({ commandName: 'paneldeco' });
+            await paneldeco.execute(ixDeco);
+            assert.equal(ixDeco._panelChannelSent.length, 1);
+            assert.equal(ixDeco._panelChannelSent[0].components[0].components.length, 2);
+            assert.equal(ixDeco._getPanelMeta().pinnedCount, 1);
+        } finally {
+            await cleanupPanelState();
+        }
     });
 
     it('interactionCreate routes autocomplete for addproduct, editproduct, delproduct', async () => {
@@ -341,6 +352,7 @@ describe('Write Slash Commands Integration (Staff Gate + Full CRUD + Cleanup)', 
                 await decorationsRepo.remove(createdId);
             }
             await resetDecorationsSeq();
+            await cleanupPanelState();
         }
     });
 
@@ -410,6 +422,7 @@ describe('Write Slash Commands Integration (Staff Gate + Full CRUD + Cleanup)', 
         } finally {
             await productsRepo.removeByName(origName);
             await productsRepo.removeByName(renamedName);
+            await cleanupPanelState();
         }
     });
 

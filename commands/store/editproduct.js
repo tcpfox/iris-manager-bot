@@ -2,6 +2,7 @@ const { EmbedBuilder } = require('discord.js');
 const config = require('../../config');
 const productsRepo = require('../../database/repositories/productsRepo');
 const categoriesRepo = require('../../database/repositories/categoriesRepo');
+const panelManager = require('../../utils/panelManager');
 
 module.exports = {
     name: 'editproduct',
@@ -93,6 +94,8 @@ module.exports = {
 
             const updatedProduct = await productsRepo.update(product.id, fields);
             Object.assign(product, updatedProduct);
+
+            await panelManager.updatePriceList(message.client);
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Chỉnh sửa sản phẩm thành công!')

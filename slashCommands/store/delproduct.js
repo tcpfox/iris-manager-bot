@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const productsRepo = require('../../database/repositories/productsRepo');
 const { productAutocomplete } = require('../../utils/commandHelpers');
+const panelManager = require('../../utils/panelManager');
 
 const commandBuilder = new SlashCommandBuilder()
     .setName('delproduct')
@@ -32,6 +33,8 @@ module.exports = {
                     ephemeral: true
                 });
             }
+
+            await panelManager.updatePriceList(interaction.client);
 
             const embed = new EmbedBuilder()
                 .setTitle('🗑️ Xóa Sản Phẩm Thành Công')

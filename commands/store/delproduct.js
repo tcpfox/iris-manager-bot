@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const config = require('../../config');
 const productsRepo = require('../../database/repositories/productsRepo');
+const panelManager = require('../../utils/panelManager');
 
 module.exports = {
     name: 'delproduct',
@@ -51,6 +52,8 @@ module.exports = {
                     content: '❌ Không tìm thấy sản phẩm với tên này!'
                 });
             }
+
+            await panelManager.updatePriceList(message.client);
 
             const embed = new EmbedBuilder()
                 .setTitle('✅ Xóa sản phẩm thành công!')

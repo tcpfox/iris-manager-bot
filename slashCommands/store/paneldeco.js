@@ -1,17 +1,16 @@
-const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const config = require('../../config');
-const decorationsRepo = require('../../database/repositories/decorationsRepo');
+const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const panelManager = require('../../utils/panelManager');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('paneldeco')
         .setDescription('Tạo panel decoration'),
-    
+
     async execute(interaction) {
         try {
             await interaction.deferReply({ ephemeral: true });
 
-            const success = await this.updateDecoList(interaction.client);
+            const success = await panelManager.updateDecoList(interaction.client);
 
             if (success) {
                 const embed = new EmbedBuilder()
@@ -44,91 +43,6 @@ module.exports = {
             } else {
                 await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
             }
-        }
-    },
-
-    async updateDecoList(client) {
-        try {
-            const decoChannelId = config.CHANNELS.DECO_CHANNEL;
-            const decoChannel = await client.channels.fetch(decoChannelId);
-            if (!decoChannel) return false;
-
-            // Clear existing messages
-            const messages = await decoChannel.messages.fetch({ limit: 100 });
-            await decoChannel.bulkDelete(messages);
-
-            // Read decoration database
-            const decorations = await decorationsRepo.getAll();
-
-            // Separate decorations by Nitro status and sort by original price
-            const withNitroDecorations = decorations
-                .filter(deco => deco.hasNitro)
-                .sort((a, b) => a.originalPrice - b.originalPrice);
-            const withoutNitroDecorations = decorations
-                .filter(deco => !deco.hasNitro)
-                .sort((a, b) => a.originalPrice - b.originalPrice);
-
-            // Format price lists
-            const formatPriceList = (decorations) => {
-                return decorations.map(deco => 
-                    `${deco.originalPrice.toLocaleString('vi-VN')} VND -> ${deco.sellPrice.toLocaleString('vi-VN')} VND`
-                ).join('\n');
-            };
-
-            const withNitroPrices = formatPriceList(withNitroDecorations);
-            const withoutNitroPrices = formatPriceList(withoutNitroDecorations);
-
-            // Create header embed
-            const headerEmbed = new EmbedBuilder()
-                .setColor('#c8f0ff')
-                .setTitle('✨ Khung Trang Trí & Hiệu Ứng Hồ Sơ ✨')
-                .setDescription([
-                    '📌 **Bên trái:** Giá gốc tại Discord',
-                    '📌 **Bên phải:** Giá bán tại Iris Market',
-                    '',
-                    '**Tài khoản có Nitro khi mua:**',
-                    '```ini',
-                    withNitroPrices || 'Chưa có decoration nào',
-                    '```',
-                    '',
-                    '**Tài khoản không có Nitro khi mua:**',
-                    '```ini',
-                    withoutNitroPrices || 'Chưa có decoration nào',
-                    '```'
-                ].join('\n'))
-                .setImage(config.GIFIMG)
-                .setTimestamp()
-                .setFooter({ 
-                    text: 'Iris Market • Premium Decorations', 
-                    iconURL: config.IMG 
-                });
-
-            // Create buttons
-            const row = new ActionRowBuilder()
-                .addComponents(
-                    new ButtonBuilder()
-                        .setCustomId('request_buy')
-                        .setLabel('Yêu cầu khi mua')
-                        .setStyle(ButtonStyle.Success)
-                        .setEmoji('📋'),
-                    new ButtonBuilder()
-                        .setCustomId('benefits_buy')
-                        .setLabel('Quyền lợi khi mua')
-                        .setStyle(ButtonStyle.Danger)
-                        .setEmoji('🎁')
-                );
-
-            // Send and pin message
-            const message = await decoChannel.send({
-                embeds: [headerEmbed],
-                components: [row]
-            });
-            await message.pin();
-
-            return true;
-        } catch (error) {
-            console.error('Error updating decoration list:', error);
-            return false;
         }
     }
 };
